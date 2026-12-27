@@ -18,6 +18,7 @@
    <strong>灵感白板</strong><i></i><button id="boards" aria-label="白板列表"><span id="title"></span></button>
   </div>
   <span id="saved" role="status"></span>
+  <button id="game" class="panel" aria-label="创作游戏"></button>
   <div class="panel history"><button id="undo" title="撤销 (Ctrl Z)"></button><button id="redo" title="重做 (Ctrl Y)"></button></div>
   <button id="export" class="primary">导出</button>
 </header>
@@ -29,5 +30,12 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="modal"><form id="form"><div class="row"><h2 id="heading"></h2><button type="button" id="close" title="关闭"></button></div><div id="body"></div><footer><button type="button" id="cancel">取消</button><button type="submit" id="ok" class="primary">完成</button></footer></form></dialog>
 <input type="file" accept=".json,application/json" id="file" hidden>
-<script src="art.js"></script><script src="board.js"></script><script src="app.js"></script>
+<aside id="shelf" class="panel" hidden></aside>
+<div id="round" class="panel" hidden></div>
+<div id="pinned" hidden></div>
+<dialog id="studio" aria-label="创作游戏"></dialog>
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<input type="file" id="markdown" accept=".md" multiple hidden>
+<input type="file" id="restore" accept=".json" hidden>
+<script src="art.js"></script><script src="board.js"></script><script src="deck.js"></script><script src="app.js"></script><script src="studio.js"></script>
 </body></html>

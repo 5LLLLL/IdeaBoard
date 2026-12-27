@@ -113,6 +113,19 @@ function readBoard(raw){
   const id=uid()
   ids.set(n.id,id)
   b.notes.push({id,x:num(n.x),y:num(n.y),r:num(n.r,-360,360),art:typeof n.art==='string'&&Object.hasOwn(drawings,n.art)?n.art:'',plain:!!n.plain,title:str(n.title,150),text:str(n.text),c:color(n.c,paper)})
+  if(n.source){
+   const z=n.source
+   check(Number.isInteger(z.k))
+   Object.assign(b.notes.at(-1),{source:{id:str(z.id,100),k:num(z.k,0,5),sub:str(z.sub||'',80),demo:!!z.demo},
+    roundId:str(n.roundId||'',100),used:!!n.used,locked:!!n.locked})
+  }
+ }
+ if(src.pin&&ids.has(src.pin))b.pin=ids.get(src.pin)
+ if(src.game){
+  const g=src.game
+  check(['free','prompt','chain','remix'].includes(g.mode)&&['mine','sample','both'].includes(g.pool))
+  b.game={mode:g.mode,pool:g.pool,id:str(g.id,100),remaining:num(g.remaining,-1,999),target:num(g.target,0,999),deadline:num(g.deadline,0,1e14),
+   allowed:Array.isArray(g.allowed)?g.allowed.map(k=>num(k,0,5)):[0,1,2,3,4,5],filter:str(g.filter||'',100)}
  }
  for(const l of src.lines){
   check(Array.isArray(l.pts)&&l.pts.length>1&&Array.isArray(l.labels))
@@ -182,6 +195,7 @@ function duplicateParts(board,items){
  const copies=[],ids=new Map()
  for(const n of board.notes.filter(n=>items.has(n))){
   const copy={...n,id:uid(),x:n.x+35,y:n.y+35}
+  if(copy.source){copy.roundId='';copy.used=copy.locked=false}
   ids.set(n.id,copy.id);board.notes.push(copy);copies.push(copy)
  }
  for(const l of board.lines.slice()){

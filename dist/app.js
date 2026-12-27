@@ -20,6 +20,7 @@ try{
 if(!library)library=[example(innerWidth<650&&innerHeight>innerWidth*1.15)]
 b=library.find(x=>x.id===current)||library[0]
 function save(){
+ window.studioUI?.refresh()
  $('undo').disabled=!historyBack.length;$('redo').disabled=!future.length
  $('title').textContent=b.name;document.title=b.name+' · 灵感白板'
  try{
@@ -81,9 +82,10 @@ function fit(){
  for(const n of b.notes){include(n.x-12,n.y-12);include(n.x+n.w+12,n.y+n.h+12)}
  for(const l of b.lines){for(const p of l.pts)include(p.x,p.y)}
  if(!isFinite(minX)){minX=minY=maxX=maxY=0}
- const w=innerWidth-(mob?46:126),h=innerHeight-(mob?235:225)
+ const extra=b.game?74:0,side=innerWidth>880&&!$('shelf').hidden?356:0
+ const w=innerWidth-side-(mob?46:126),h=innerHeight-extra-(mob?235:225)
  view.z=clamp(Math.min(w/(maxX-minX||1),Math.max(105,h)/(maxY-minY||1)),.08,1)
- view.x=innerWidth/2-(minX+maxX)*view.z/2;view.y=innerHeight/2-(mob?27:9)-(minY+maxY)*view.z/2
+ view.x=(innerWidth+side)/2-(minX+maxX)*view.z/2;view.y=(innerHeight+extra)/2-(mob?27:9)-(minY+maxY)*view.z/2
  transform()
 }
 function place(el,p){el.style.left=p.x+'px';el.style.top=p.y+'px'}
@@ -95,6 +97,7 @@ function renderNotes(){
   if(n.art){
     el.innerHTML=drawing(n.art)+(accents[n.art]?'<svg class="accent" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none">'+accents[n.art]+'</svg>':'')
   }
+  if(n.source)window.studioUI?.decorate(el,n)
   if(n.title)make('h3','',el,n.title)
   if(n.text)make('p','',el,n.text)
   n.w=el.offsetWidth;n.h=el.offsetHeight
@@ -185,7 +188,7 @@ function position(){
    const p=screen(sel.pts?along(sel.pts,.5):{x:sel.x+sel.w/2,y:sel.y})
    if(sel.pts)p.y=Math.min(p.y,screen(sel.pts[0]).y,screen(sel.pts.at(-1)).y)
    x=p.x;y=p.y-ctx.offsetHeight-25
-   if(y<80)y=sel.pts?Math.max(screen(sel.pts[0]).y,screen(sel.pts.at(-1)).y)+24:p.y+sel.h*view.z+20
+   if(y<(b.game?150:80))y=sel.pts?Math.max(screen(sel.pts[0]).y,screen(sel.pts.at(-1)).y)+24:p.y+sel.h*view.z+20
  }
  place(ctx,{x:clamp(x-ctx.offsetWidth/2,8,innerWidth-ctx.offsetWidth-8),y:clamp(y,70,innerHeight-ctx.offsetHeight-88)})
 }
@@ -205,6 +208,7 @@ function context(){
   make('span','count',ctx,'已选 '+selected.size+' 项')
   make('i','',ctx)
   button(ctx,null,'全选',selectAll,'',true).disabled=!allItems().length
+  window.studioUI?.actions()
   button(ctx,'copy','复制',copyNote,'',true).disabled=!selected.size
   button(ctx,'del','删除',removeSelected,'del',true).disabled=!selected.size
   button(ctx,'close','取消选择',()=>{select(null);setTool('select')})
@@ -215,6 +219,7 @@ function context(){
  const sep=()=>make('i','',ctx)
  if(sel&&!sel.pts){
   button(ctx,'pen','编辑',()=>editNote(sel), '',true);sep()
+  window.studioUI?.actions()
   if(!sel.plain){palette(paper,sel.c,j=>change(()=>sel.c=j));sep()}
   button(ctx,'copy','复制',copyNote)
  }else{
@@ -274,6 +279,7 @@ function editNote(n=null,p=null,plain=false){
   const old=snapshot()
   if(n){
     const prev={...n}
+    if(n.source&&b.game&&n.roundId===b.game.id&&(n.title!==title||n.text!==text))n.locked=true
     n.title=title;n.text=text;renderNotes()
     for(const l of b.lines){
      function shift(k,q){
@@ -354,7 +360,7 @@ function cancelDrag(){
 }
 let lastTap=null
 canvas.onpointerdown=e=>{
- if(e.button===2||modal.open)return
+ if(e.button===2||modal.open||$('studio').open)return
  e.preventDefault();pop.hidden=true;canvas.setPointerCapture(e.pointerId)
  const s=coords(e),p=pt(s.x,s.y)
  pointers.set(e.pointerId,s)
@@ -516,7 +522,12 @@ canvas.onpointerup=e=>{
  else if(g.kind==='stroke'&&doubleTap)editLabel(g.item)
 }
 canvas.onpointercancel=()=>{pointers.clear();cancelDrag()}
-canvas.oncontextmenu=e=>e.preventDefault()
+canvas.oncontextmenu=e=>{
+ e.preventDefault()
+ const el=e.target.closest('[data-note]')
+ const n=el&&b.notes.find(x=>x.id===el.dataset.note)
+ if(n&&!drag){if(!selected.has(n))select(n);window.studioUI?.collect()}
+}
 canvas.addEventListener('wheel',e=>{
  e.preventDefault();if(drag)return
  if(e.shiftKey){view.x-=e.deltaY;transform();return}
@@ -574,10 +585,14 @@ function exportMenu(){
  if(!popup(true))return
  button(pop,'export','导出白板存档',exportBoard,'',true)
  button(pop,'upload','导入存档',openFile,'',true)
+ window.studioUI?.backupMenu(pop)
  make('hr','',pop);make('small','',pop,'JSON 存档可分享给他人，导入后可以继续编辑。')
 }
 function help(){
- ask('白板使用指南',`<p><b>添加想法</b>　双击空白处新建便签，双击便签可修改。手机上也可以选便签工具后轻点画布。</p>
+ ask('白板使用指南',`<p><b>创作游戏</b>　从个人仓库、示例牌组或混合题库开局。点牌可换卡、锁定、标记用上、查看原文或固定主题。点「结束」后，卡片、连线和文字都保留。</p>
+ <p><b>灵感仓库</b>　导入文件夹，或单独选择 Markdown。再次导入可更新题库。选中便签或框选一组想法，点「收录」保留卡片和关联批注。</p>
+ <p><b>迁移</b>　换设备、域名或移动单文件版之前，在「导出 → 备份与迁移」下载完整备份，随后在新位置导入。</p>
+ <p><b>添加想法</b>　双击空白处新建便签，双击便签可修改。手机上也可以选便签工具后轻点画布。</p>
  <p><b>移动与缩放</b>　拖动便签调整位置。拖动空白处平移，滚轮或双指捏合缩放。按 F 查看全图。</p>
  <p><b>多选</b>　点底栏的多选工具（M），逐项点选或从空白处拖框。再点一次可取消单项。拖动选中项可一起移动，也可以批量复制、删除。电脑上还可以在选择模式下按住 Shift 点选或框选，Ctrl / ⌘ + A 全选。</p>
  <p><b>橡皮擦</b>　按住滑动可连续擦掉碰到的整条线和对应批注，不会擦掉便签。一次撤销可恢复整笔擦除。</p>
@@ -607,10 +622,12 @@ document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('#pop,#export,#boards'))pop.hidden=true
 })
 window.onkeydown=e=>{
+ if($('studio').open||e.target.closest('#shelf input,#shelf select,#shelf textarea'))return
  if(modal.open){
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('form').requestSubmit()
   return
  }
+ if(e.key==='Escape'&&!$('shelf').hidden){window.studioUI.closeShelf();return}
  if(e.key==='Escape'){pointers.clear();cancelDrag();setTool('select');return}
  if(drag)return
  const k=e.key.toLowerCase()
